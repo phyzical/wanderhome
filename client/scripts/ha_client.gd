@@ -45,7 +45,7 @@ func _process(_delta: float) -> void:
 
 	while ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		ws.poll()
-		if ws.get_available_bytes_count() == 0:
+		if ws.get_available_packet_count() == 0:
 			break
 		var pkt := ws.get_packet()
 		if ws.was_string_packet():
