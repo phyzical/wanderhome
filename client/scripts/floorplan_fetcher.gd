@@ -27,8 +27,11 @@ func fetch(callback: Callable) -> void:
 
 func _on_dashboards(result, callback: Callable) -> void:
 	if result == null:
-		print("[floorplan] lovelace/dashboards unavailable; skipping floorplan scan")
-		_finish(callback)
+		# YAML-mode Lovelace has no lovelace/dashboards endpoint; try the
+		# default dashboard config directly.
+		print("[floorplan] lovelace/dashboards unavailable; trying default dashboard")
+		_dashboards = [{"id": "lovelace", "title": "Lovelace default"}]
+		_fetch_next(callback)
 		return
 	if typeof(result) != TYPE_DICTIONARY:
 		print("[floorplan] lovelace/dashboards returned unexpected data")
