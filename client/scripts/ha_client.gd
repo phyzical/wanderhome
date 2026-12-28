@@ -109,6 +109,13 @@ func _handle_message(text: String) -> void:
 		"result":
 			_handle_result(msg)
 		"error":
+			# Resolve any pending request that failed so callers don't hang.
+			var rid: Variant = msg.get("id")
+			if rid != null and _pending_requests.has(rid):
+				var cb: Callable = _pending_requests[rid]
+				_pending_requests.erase(rid)
+				if cb.is_valid():
+					cb.call(null)
 			error_occurred.emit(str(msg.get("message", "unknown error")))
 
 

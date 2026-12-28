@@ -281,6 +281,7 @@ wss.on('connection', (ws) => {
         case 'ha_request': {
           // HA expects params at the top level of the message, not nested.
           const { type: _ignored, id: _ignoredId, request_type, params, ...rest } = msg;
+          console.log(`ha_request: ${request_type}`, JSON.stringify(params || {}));
           const result = await haRequest(ha, request_type, { ...(params || {}), ...rest });
           ws.send(JSON.stringify({ kind: 'result', id: msg.id, result }));
           break;
@@ -297,6 +298,7 @@ wss.on('connection', (ws) => {
           ws.send(JSON.stringify({ kind: 'error', message: `unknown type ${msg.type}` }));
       }
     } catch (e) {
+      console.error(`ha_request failed (${msg.request_type || msg.type}):`, e.message);
       ws.send(JSON.stringify({ kind: 'error', id: msg.id, message: e.message }));
     }
   });

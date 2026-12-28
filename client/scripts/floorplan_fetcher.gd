@@ -26,6 +26,10 @@ func fetch(callback: Callable) -> void:
 
 
 func _on_dashboards(result, callback: Callable) -> void:
+	if result == null:
+		print("[floorplan] lovelace/dashboards unavailable; skipping floorplan scan")
+		_finish(callback)
+		return
 	if typeof(result) != TYPE_DICTIONARY:
 		print("[floorplan] lovelace/dashboards returned unexpected data")
 		_finish(callback)
@@ -58,6 +62,10 @@ func _fetch_next(callback: Callable) -> void:
 
 
 func _on_dashboard_config(dash: Dictionary, result, callback: Callable) -> void:
+	if result == null:
+		print("[floorplan] could not fetch config for dashboard '", dash.get("title", dash.get("id", "?")), "'")
+		_fetch_next(callback)
+		return
 	var title := str(dash.get("title", ""))
 	if title == "":
 		title = str(dash.get("url_path", "Dashboard"))
