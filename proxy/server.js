@@ -79,7 +79,7 @@ function haConnect(attempt = 0) {
         return;
       }
       if (msg.type === 'event') {
-        broadcastToClients({ kind: 'ha_event', event: msg.event });
+        broadcastHaEvent(msg.event);
       }
     });
 
@@ -146,6 +146,23 @@ function broadcastToClients(obj) {
   }
 }
 
+// HA events can carry huge payloads (e.g. camera snapshots as base64 data
+// URLs). Godot's WebSocketPeer closes oversized frames with code 1009,
+// so skip oversized events rather than killing the client connection.
+function broadcastHaEvent(event) {
+  const type = event && event.event_type;
+  if (type === 'call_service' || type === 'homeassistant_event') return;
+  const data = JSON.stringify({ kind: 'ha_event', event });
+  const size = Buffer.byteLength(data);
+  if (size > SNAPSHOT_CHUNK_SIZE) {
+    console.warn(`Skipping oversized ha_event (${size} bytes, type=${type})`);
+    return;
+  }
+  for (const ws of clients) {
+    if (ws.readyState === WebSocket.OPEN) ws.send(data);
+  }
+}
+
 // Resolve a request that some HA versions may not support — fall back to
 // `fallback` instead of failing the whole snapshot.
 async function optionalRequest(type, fallback) {
@@ -155,6 +172,35 @@ async function optionalRequest(type, fallback) {
     console.warn(`Optional request ${type} failed: ${e.message} — using fallback`);
     return fallback;
   }
+}
+
+// Godot's WebSocketPeer does not negotiate permessage-deflate and enforces a
+// ~1MB receive limit, so the full snapshot (~1.2MB) gets the connection closed
+// with code 1009. Split the serialized snapshot into chunks the client
+// reassembles before parsing.
+const SNAPSHOT_CHUNK_SIZE = 48 * 1024;
+
+function sendSnapshot(ws) {
+  return buildSnapshot().then((snap) => {
+    const payload = JSON.stringify({ kind: 'snapshot', data: snap });
+    // Slice on the UTF-8 wire bytes, not UTF-16 code units, so each chunk's
+    // serialized size stays under the limit even with multi-byte characters.
+    const payloadBytes = Buffer.from(payload, 'utf8');
+    const total = Math.ceil(payloadBytes.length / SNAPSHOT_CHUNK_SIZE);
+    for (let i = 0; i < total; i++) {
+      const slice = payloadBytes.subarray(i * SNAPSHOT_CHUNK_SIZE, (i + 1) * SNAPSHOT_CHUNK_SIZE).toString('utf8');
+      const chunk = JSON.stringify({
+        kind: 'snapshot_chunk',
+        id: 'snap',
+        index: i,
+        total,
+        data: slice,
+      });
+      console.log(`chunk ${i}/${total - 1}: ${Buffer.byteLength(chunk)} bytes`);
+      ws.send(chunk);
+    }
+    console.log(`Sent snapshot (${payloadBytes.length} bytes in ${total} chunks)`);
+  });
 }
 
 async function buildSnapshot() {
@@ -229,12 +275,7 @@ wss.on('connection', (ws) => {
     try {
       switch (msg.type) {
         case 'hello': {
-          const snap = await buildSnapshot();
-          // The full snapshot (~1.2MB) exceeds the default 1MB WebSocket
-          // frame limit, which would close the connection (code 1009).
-          // Send it as a compressed message instead.
-          ws.send(JSON.stringify({ kind: 'snapshot', data: snap }), { compress: true });
-          console.log(`Sent snapshot (${JSON.stringify(snap).length} bytes, compressed)`);
+          await sendSnapshot(ws);
           break;
         }
         case 'ha_request': {

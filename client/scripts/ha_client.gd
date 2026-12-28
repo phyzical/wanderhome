@@ -23,6 +23,12 @@ var _connecting := false
 var _connect_deadline := 0.0
 const CONNECT_TIMEOUT_SEC := 10.0
 
+# Snapshot chunk reassembly: the proxy splits the snapshot JSON into pieces
+# because Godot's WebSocketPeer rejects frames over ~1MB (close code 1009).
+var _chunk_id := ""
+var _chunk_total := 0
+var _chunk_parts := PackedStringArray()
+
 
 func connect_to(url: String) -> void:
 	ws.close()
@@ -32,6 +38,9 @@ func connect_to(url: String) -> void:
 		return
 	_connecting = true
 	_connect_deadline = Time.get_ticks_msec() / 1000.0 + CONNECT_TIMEOUT_SEC
+	_chunk_id = ""
+	_chunk_total = 0
+	_chunk_parts = PackedStringArray()
 
 
 func _process(_delta: float) -> void:
@@ -87,18 +96,53 @@ func _handle_message(text: String) -> void:
 		return
 	match msg.get("kind", ""):
 		"snapshot":
-			snapshot = msg.get("data", {})
-			print("[ha_client] snapshot received: %d floors, %d areas, %d states" % [
-				snapshot.get("floors", []).size(),
-				snapshot.get("areas", []).size(),
-				snapshot.get("states", []).size(),
-			])
-			_index_snapshot()
-			snapshot_ready.emit(snapshot)
+			_emit_snapshot(str(msg.get("data", {})))
+		"snapshot_chunk":
+			_handle_snapshot_chunk(msg)
 		"ha_event":
 			_handle_state_event(msg.get("event", {}).get("data", {}))
 		"error":
 			error_occurred.emit(str(msg.get("message", "unknown error")))
+
+
+func _handle_snapshot_chunk(msg: Dictionary) -> void:
+	var id := str(msg.get("id", ""))
+	var index := int(msg.get("index", -1))
+	var total := int(msg.get("total", 0))
+	if total <= 0 or index < 0 or index >= total:
+		return
+	if id != _chunk_id:
+		_chunk_id = id
+		_chunk_total = total
+		_chunk_parts = PackedStringArray()
+		_chunk_parts.resize(total)
+	if _chunk_parts.size() < total:
+		_chunk_parts.resize(total)
+	_chunk_parts[index] = str(msg.get("data", ""))
+	for part in _chunk_parts:
+		if part == "":
+			return
+	var joined := "".join(_chunk_parts)
+	_chunk_id = ""
+	_chunk_total = 0
+	_chunk_parts = PackedStringArray()
+	print("[ha_client] snapshot reassembled from %d chunks (%d bytes)" % [total, joined.length()])
+	_emit_snapshot(joined)
+
+
+func _emit_snapshot(data) -> void:
+	var parsed = data if typeof(data) == TYPE_STRING else JSON.stringify(data)
+	snapshot = JSON.parse_string(parsed)
+	if typeof(snapshot) != TYPE_DICTIONARY:
+		error_occurred.emit("Could not parse home snapshot")
+		return
+	print("[ha_client] snapshot received: %d floors, %d areas, %d states" % [
+		snapshot.get("floors", []).size(),
+		snapshot.get("areas", []).size(),
+		snapshot.get("states", []).size(),
+	])
+	_index_snapshot()
+	snapshot_ready.emit(snapshot)
 
 
 func _handle_state_event(data: Dictionary) -> void:
