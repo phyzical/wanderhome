@@ -11,6 +11,7 @@ var house: Node3D
 var yaw := 0.0
 var pitch := 0.0
 var spawn_point := Vector3(0, 1.7, 6)
+var _ignore_next_motion := false
 
 
 func setup(house_node: Node3D) -> void:
@@ -43,6 +44,11 @@ func setup(house_node: Node3D) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# The first motion event after (re)capturing the mouse can carry a
+		# huge bogus relative delta (cursor warp), which spins the view.
+		if _ignore_next_motion:
+			_ignore_next_motion = false
+			return
 		yaw -= event.relative.x * MOUSE_SENSITIVITY
 		pitch = clampf(pitch - event.relative.y * MOUSE_SENSITIVITY, -1.2, 1.2)
 		rotation = Vector3.ZERO
@@ -54,8 +60,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			# Consume the click that re-captured the mouse so its motion
-			# doesn't immediately spin the view.
+			_ignore_next_motion = true
 			get_viewport().set_input_as_handled()
 		else:
 			_interact_nearest()
