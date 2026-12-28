@@ -10,6 +10,7 @@ var camera: Camera3D
 var house: Node3D
 var yaw := 0.0
 var pitch := 0.0
+var spawn_point := Vector3(0, 1.7, 6)
 
 
 func setup(house_node: Node3D) -> void:
@@ -33,7 +34,7 @@ func setup(house_node: Node3D) -> void:
 	camera = Camera3D.new()
 	camera.current = true
 	add_child(camera)
-	camera.position = Vector3(0, 1.7, 6)
+	camera.position = spawn_point
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

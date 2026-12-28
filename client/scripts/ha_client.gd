@@ -7,6 +7,7 @@ signal disconnected
 signal snapshot_ready(snapshot: Dictionary)
 signal state_changed(entity_id: String, new_state: String, attributes: Dictionary)
 signal error_occurred(message: String)
+signal ha_result(request_id: int, result)
 
 var ws := WebSocketPeer.new()
 var connected_ok := false
@@ -28,6 +29,10 @@ const CONNECT_TIMEOUT_SEC := 10.0
 var _chunk_id := ""
 var _chunk_total := 0
 var _chunk_parts := PackedStringArray()
+
+# Request/response correlation for ha_request passthrough calls
+var _request_seq := 0
+var _pending_requests := {}  # request_id -> Callable callback
 
 
 func connect_to(url: String) -> void:
@@ -101,8 +106,29 @@ func _handle_message(text: String) -> void:
 			_handle_snapshot_chunk(msg)
 		"ha_event":
 			_handle_state_event(msg.get("event", {}).get("data", {}))
+		"result":
+			_handle_result(msg)
 		"error":
 			error_occurred.emit(str(msg.get("message", "unknown error")))
+
+
+func _handle_result(msg: Dictionary) -> void:
+	var rid := int(msg.get("id", -1))
+	if _pending_requests.has(rid):
+		var cb: Callable = _pending_requests[rid]
+		_pending_requests.erase(rid)
+		cb.call(msg.get("result"))
+	ha_result.emit(rid, msg.get("result"))
+
+
+## Send an arbitrary Home Assistant WebSocket command through the proxy's
+## ha_request passthrough. Calls `callback(result)` when the result arrives.
+func ha_request(request_type: String, params: Dictionary = {}, callback: Callable = Callable()) -> void:
+	_request_seq += 1
+	var rid := _request_seq
+	if callback.is_valid():
+		_pending_requests[rid] = callback
+	_send({"type": "ha_request", "id": rid, "request_type": request_type, "params": params})
 
 
 func _handle_snapshot_chunk(msg: Dictionary) -> void:
