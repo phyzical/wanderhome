@@ -96,7 +96,8 @@ func _build_from_grid(snapshot: Dictionary) -> void:
 		if count > best_count:
 			best_count = count
 			floor_id = fid
-	_spawn_house(layout.get(floor_id, {"name": "Home", "rooms": []}), HouseLayout.floor_bounds(layout))
+	var floor_data: Dictionary = layout.get(floor_id, {"name": "Home", "rooms": []})
+	_spawn_house(floor_data, HouseLayout.floor_bounds(floor_data))
 
 
 ## ---- Shared house spawn ---------------------------------------------------

@@ -76,6 +76,8 @@ func _on_dashboard_config(dash: Dictionary, result, callback: Callable) -> void:
 	if title == "":
 		title = str(dash.get("url_path", "Dashboard"))
 	var cards := _extract_cards(result)
+	print("[floorplan] dashboard '", title, "': config ", typeof(result),
+		" (", str(result).length(), " chars), ", cards.size(), " cards found")
 	for card in cards:
 		if str(card.get("type", "")) == CARD_TYPE:
 			var plan = _make_plan(title, card)
@@ -90,9 +92,11 @@ func _on_dashboard_config(dash: Dictionary, result, callback: Callable) -> void:
 func _extract_cards(result) -> Array:
 	if typeof(result) == TYPE_STRING:
 		var parsed = _parse_yaml(result)
-		if typeof(parsed) == TYPE_DICTIONARY:
+		if typeof(parsed) == TYPE_DICTIONARY and not parsed.is_empty():
+			print("[floorplan] YAML parsed, top-level keys: ", parsed.keys())
 			result = parsed
 		else:
+			print("[floorplan] YAML parse failed (empty result)")
 			return []
 	if typeof(result) != TYPE_DICTIONARY:
 		return []
@@ -103,6 +107,11 @@ func _extract_cards(result) -> Array:
 			for card in view.get("cards", []):
 				if typeof(card) == TYPE_DICTIONARY:
 					cards.append(card)
+	if cards.is_empty():
+		print("[floorplan] no cards in ", views.size(), " views; view keys: ",
+			views.map(func(v): return v.keys() if typeof(v) == TYPE_DICTIONARY else typeof(v)))
+	else:
+		print("[floorplan] card types: ", cards.map(func(c): return c.get("type", "?")))
 	return cards
 
 

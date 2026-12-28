@@ -33,6 +33,9 @@ func setup(house_node: Node3D) -> void:
 
 	camera = Camera3D.new()
 	camera.current = true
+	camera.fov = 70.0
+	camera.near = 0.1
+	camera.far = 500.0
 	add_child(camera)
 	camera.position = spawn_point
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
