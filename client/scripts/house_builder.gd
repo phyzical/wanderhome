@@ -15,7 +15,7 @@ func _ready() -> void:
 	room_material.roughness = 1.0
 	wall_material.albedo_color = Color(0.85, 0.82, 0.75)
 	wall_material.roughness = 1.0
-	floor_material.albedo_color = Color(0.55, 0.5, 0.45)
+	floor_material.albedo_color = Color(0.95, 0.95, 0.95)
 	floor_material.roughness = 1.0
 
 
@@ -130,7 +130,7 @@ func _make_marker(entity_id: String) -> Node3D:
 func _color_for(entity_id: String) -> Color:
 	var data: Dictionary = HAClient.states.get(entity_id, {})
 	var is_on := str(data.get("state", "")) in ["on", "open", "playing", "home", "unlocked", "heat", "cool"]
-	return Color(1.0, 0.85, 0.3) if is_on else Color(0.4, 0.45, 0.55)
+	return Color(1.0, 0.85, 0.0) if is_on else Color(0.5, 0.5, 0.5)
 
 
 func _on_state_changed(entity_id: String, _new_state: String, _attrs: Dictionary) -> void:
