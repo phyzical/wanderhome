@@ -54,6 +54,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			# Consume the click that re-captured the mouse so its motion
+			# doesn't immediately spin the view.
+			get_viewport().set_input_as_handled()
 		else:
 			_interact_nearest()
 
