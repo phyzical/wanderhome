@@ -19,6 +19,9 @@ var entity_area := {}
 var area_floor := {}
 
 var _hello_sent := false
+var _connecting := false
+var _connect_deadline := 0.0
+const CONNECT_TIMEOUT_SEC := 10.0
 
 
 func connect_to(url: String) -> void:
@@ -26,6 +29,9 @@ func connect_to(url: String) -> void:
 	var err := ws.connect_to_url(url)
 	if err != OK:
 		error_occurred.emit("Could not connect to %s (error %d)" % [url, err])
+		return
+	_connecting = true
+	_connect_deadline = Time.get_ticks_msec() / 1000.0 + CONNECT_TIMEOUT_SEC
 
 
 func _process(_delta: float) -> void:
@@ -33,11 +39,29 @@ func _process(_delta: float) -> void:
 	var state := ws.get_ready_state()
 	if state == WebSocketPeer.STATE_OPEN and not connected_ok:
 		connected_ok = true
+		_connecting = false
 		_hello_sent = false
+		print("[ha_client] connected")
 		connected.emit()
 	elif state == WebSocketPeer.STATE_CLOSED and connected_ok:
 		connected_ok = false
+		print("[ha_client] disconnected (code %d: %s)" % [ws.get_close_code(), ws.get_close_reason()])
 		disconnected.emit()
+	elif state == WebSocketPeer.STATE_CLOSED and _connecting:
+		_connecting = false
+		var code := ws.get_close_code()
+		var reason := ws.get_close_reason()
+		print("[ha_client] connection failed (code %d: %s)" % [code, reason])
+		var hint := ""
+		if code == 1009:
+			hint = " (message too big for the WebSocket frame limit)"
+		elif code == 1006 or code == -1:
+			hint = " (connection refused or dropped - is the proxy running?)"
+		error_occurred.emit("Connection failed: %s%s" % [reason if reason != "" else "socket closed", hint])
+	elif _connecting and Time.get_ticks_msec() / 1000.0 > _connect_deadline:
+		_connecting = false
+		ws.close()
+		error_occurred.emit("Connection timed out after %d seconds" % int(CONNECT_TIMEOUT_SEC))
 
 	if connected_ok and not _hello_sent:
 		_hello_sent = true
@@ -64,6 +88,11 @@ func _handle_message(text: String) -> void:
 	match msg.get("kind", ""):
 		"snapshot":
 			snapshot = msg.get("data", {})
+			print("[ha_client] snapshot received: %d floors, %d areas, %d states" % [
+				snapshot.get("floors", []).size(),
+				snapshot.get("areas", []).size(),
+				snapshot.get("states", []).size(),
+			])
 			_index_snapshot()
 			snapshot_ready.emit(snapshot)
 		"ha_event":
