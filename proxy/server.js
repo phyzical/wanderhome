@@ -230,7 +230,11 @@ wss.on('connection', (ws) => {
       switch (msg.type) {
         case 'hello': {
           const snap = await buildSnapshot();
-          ws.send(JSON.stringify({ kind: 'snapshot', data: snap }));
+          // The full snapshot (~1.2MB) exceeds the default 1MB WebSocket
+          // frame limit, which would close the connection (code 1009).
+          // Send it as a compressed message instead.
+          ws.send(JSON.stringify({ kind: 'snapshot', data: snap }), { compress: true });
+          console.log(`Sent snapshot (${JSON.stringify(snap).length} bytes, compressed)`);
           break;
         }
         case 'ha_request': {
