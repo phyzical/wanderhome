@@ -62,7 +62,10 @@ function haConnect(attempt = 0) {
         return;
       }
       if (msg.type === 'auth_invalid') {
-        reject(new Error(`HA auth invalid: ${msg.message}`));
+        const hint = HA_TOKEN.length > 60
+          ? ` (token looks like ${HA_TOKEN.length} chars — long-lived tokens are ~268 chars starting with "eyJ"; check for truncation or extra whitespace)`
+          : '';
+        reject(new Error(`HA auth invalid: ${msg.message}${hint}`));
         return;
       }
       if (msg.type === 'result') {
