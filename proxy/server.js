@@ -143,9 +143,21 @@ function broadcastToClients(obj) {
   }
 }
 
+// Resolve a request that older HA versions may not support (e.g. floors/list
+// was added in HA 2024.8) — fall back to `fallback` instead of failing the
+// whole snapshot.
+async function optionalRequest(type, fallback) {
+  try {
+    return await haRequest(ha, type);
+  } catch (e) {
+    console.warn(`Optional request ${type} failed: ${e.message} — using fallback`);
+    return fallback;
+  }
+}
+
 async function buildSnapshot() {
   const [floors, areas, entities, states] = await Promise.all([
-    haRequest(ha, 'floors/list'),
+    optionalRequest('floors/list', []),
     haRequest(ha, 'config/area_registry/list'),
     haRequest(ha, 'config/entity_registry/list'),
     haRequest(ha, 'get_states'),
@@ -213,7 +225,9 @@ wss.on('connection', (ws) => {
           break;
         }
         case 'ha_request': {
-          const result = await haRequest(ha, msg.request_type, msg.params || {});
+          // HA expects params at the top level of the message, not nested.
+          const { type: _ignored, id: _ignoredId, request_type, params, ...rest } = msg;
+          const result = await haRequest(ha, request_type, { ...(params || {}), ...rest });
           ws.send(JSON.stringify({ kind: 'result', id: msg.id, result }));
           break;
         }
