@@ -15,6 +15,21 @@ var pitch := 0.0
 func setup(house_node: Node3D) -> void:
 	house = house_node
 	print("[player] setup complete — WASD movement active")
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.65, 0.75)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(1, 1, 1)
+	env.ambient_light_energy = 1.0
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.shadow_enabled = true
+	add_child(sun)
+
 	camera = Camera3D.new()
 	camera.current = true
 	add_child(camera)
