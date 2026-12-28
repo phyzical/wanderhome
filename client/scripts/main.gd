@@ -24,9 +24,16 @@ func _on_snapshot_ready(snapshot: Dictionary) -> void:
 	login_instance = null
 
 	var layout := HouseLayout.generate(snapshot)
-	# For now show the first floor with rooms; multi-floor nav is on the roadmap.
-	var floor_id: String = layout.keys()[0] if not layout.is_empty() else "_unassigned"
+	# For now show the floor with the most rooms; multi-floor nav is on the roadmap.
+	var floor_id := ""
+	var best_count := -1
+	for fid in layout.keys():
+		var count: int = layout[fid].get("rooms", []).size()
+		if count > best_count:
+			best_count = count
+			floor_id = fid
 	var floor_data: Dictionary = layout.get(floor_id, {"name": "Home", "rooms": []})
+	print("Built floor '", floor_id, "' with ", floor_data.get("rooms", []).size(), " rooms")
 
 	house = Node3D.new()
 	house.name = "House"
