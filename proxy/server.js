@@ -143,9 +143,8 @@ function broadcastToClients(obj) {
   }
 }
 
-// Resolve a request that older HA versions may not support (e.g. floors/list
-// was added in HA 2024.8) — fall back to `fallback` instead of failing the
-// whole snapshot.
+// Resolve a request that some HA versions may not support — fall back to
+// `fallback` instead of failing the whole snapshot.
 async function optionalRequest(type, fallback) {
   try {
     return await haRequest(ha, type);
@@ -156,8 +155,15 @@ async function optionalRequest(type, fallback) {
 }
 
 async function buildSnapshot() {
-  const [floors, areas, entities, states] = await Promise.all([
-    optionalRequest('floors/list', []),
+  // Floors live in the floor registry; try the modern command first, then
+  // fall back to the legacy one, then to an empty list.
+  let floors;
+  try {
+    floors = await haRequest(ha, 'config/floor_registry/list');
+  } catch (e) {
+    floors = await optionalRequest('floors/list', []);
+  }
+  const [areas, entities, states] = await Promise.all([
     haRequest(ha, 'config/area_registry/list'),
     haRequest(ha, 'config/entity_registry/list'),
     haRequest(ha, 'get_states'),
