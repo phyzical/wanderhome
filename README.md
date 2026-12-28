@@ -39,7 +39,7 @@ In HA: **Profile → Security → Long-lived access tokens → Create Token**.
 ```bash
 cd proxy
 npm install
-HA_URL=ws://homeassistant.local:8123/api/websocket \
+HA_URL=http://homeassistant.local:8123 \
 HA_TOKEN=your_long_lived_token \
 npm start
 ```

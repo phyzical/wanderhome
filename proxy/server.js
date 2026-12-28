@@ -7,7 +7,6 @@ import { WebSocketServer, WebSocket } from 'ws';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PORT = Number(process.env.PORT || 8787);
-const HA_URL = process.env.HA_URL || 'ws://homeassistant.local:8123/api/websocket';
 const HA_TOKEN = process.env.HA_TOKEN || '';
 const STATIC_DIR = process.env.STATIC_DIR || path.join(__dirname, '..', 'web');
 
@@ -16,15 +15,37 @@ if (!HA_TOKEN) {
   process.exit(1);
 }
 
+// Accept http(s) URLs and normalize them to the websocket endpoint.
+// HA (or a reverse proxy in front of it) may answer plain http with a 301
+// redirect to https, which the ws client reports as "Unexpected server
+// response: 301" — so map the scheme up front and follow redirects.
+function resolveWsUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { throw new Error(`HA_URL is not a valid URL: ${raw}`); }
+  if (u.protocol === 'http:') u.protocol = 'ws:';
+  else if (u.protocol === 'https:') u.protocol = 'wss:';
+  else if (u.protocol !== 'ws:' && u.protocol !== 'wss:') {
+    throw new Error(`HA_URL must be http(s) or ws(s), got: ${raw}`);
+  }
+  if (u.pathname === '/' || u.pathname === '') u.pathname = '/api/websocket';
+  return u.toString();
+}
+
+const HA_URL = resolveWsUrl(process.env.HA_URL || 'http://homeassistant.local:8123');
+
 // ---------------------------------------------------------------------------
 // Home Assistant upstream connection
 // ---------------------------------------------------------------------------
 
 let ha = null; // { ws, msgId, pending: Map<id, {resolve,reject}>, subscribed }
 
-function haConnect() {
+function haConnect(attempt = 0) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(HA_URL);
+    const ws = new WebSocket(HA_URL, {
+      // Follow 301/302/307/308 redirects (e.g. http -> https on a reverse proxy).
+      followRedirects: true,
+      handshakeTimeout: 10000,
+    });
     const state = { ws, msgId: 1, pending: new Map(), subscribed: false, ready: false };
 
     ws.on('message', (data) => {
@@ -58,14 +79,23 @@ function haConnect() {
       }
     });
 
-    ws.on('error', (err) => { if (!state.ready) reject(err); });
+    ws.on('error', (err) => {
+      if (!state.ready) {
+        reject(new Error(`${err.message} (url: ${HA_URL})`));
+      }
+    });
+    ws.on('unexpected-response', (req, res) => {
+      if (!state.ready) {
+        reject(new Error(`Unexpected server response: ${res.statusCode} ${res.statusMessage || ''} (url: ${HA_URL}, location: ${res.headers.location || 'none'})`));
+      }
+    });
     ws.on('close', () => {
       state.ready = false;
       for (const [, entry] of state.pending) entry.reject(new Error('HA connection closed'));
       state.pending.clear();
       broadcastToClients({ kind: 'ha_disconnected' });
       setTimeout(() => {
-        haConnect().then((s) => { ha = s; subscribeStates(s); }).catch((e) => console.error('HA reconnect failed:', e.message));
+        haConnect(attempt + 1).then((s) => { ha = s; subscribeStates(s); }).catch((e) => console.error('HA reconnect failed:', e.message));
       }, 5000);
     });
   });
