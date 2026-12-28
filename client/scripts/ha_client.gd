@@ -126,8 +126,14 @@ func _handle_snapshot_chunk(msg: Dictionary) -> void:
 	_chunk_id = ""
 	_chunk_total = 0
 	_chunk_parts = PackedStringArray()
-	print("[ha_client] snapshot reassembled from %d chunks (%d bytes)" % [total, joined.length()])
-	_emit_snapshot(joined)
+	print("[ha_client] snapshot reassembled from %d chunks (%d chars)" % [total, joined.length()])
+	# The reassembled text is the full {kind, data} envelope; parse it and
+	# hand the inner snapshot dictionary to _emit_snapshot.
+	var envelope = JSON.parse_string(joined)
+	if typeof(envelope) != TYPE_DICTIONARY or typeof(envelope.get("data")) != TYPE_DICTIONARY:
+		error_occurred.emit("Could not parse reassembled snapshot")
+		return
+	_emit_snapshot(envelope.get("data"))
 
 
 func _emit_snapshot(data) -> void:
