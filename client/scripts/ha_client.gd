@@ -93,7 +93,7 @@ func _index_snapshot() -> void:
 	area_floor.clear()
 
 	for area in snapshot.get("areas", []):
-		area_floor[str(area.get("id", ""))] = str(area.get("floor_id", ""))
+		area_floor[str(area.get("area_id", area.get("id", "")))] = str(area.get("floor_id", ""))
 
 	# entity_catalog: entity_id -> area_id, built by the proxy from the entity registry
 	var catalog: Dictionary = snapshot.get("entity_catalog", {}) if typeof(snapshot.get("entity_catalog")) == TYPE_DICTIONARY else {}

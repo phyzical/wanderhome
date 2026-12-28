@@ -60,7 +60,7 @@ static func _place_rooms(floor_data: Dictionary, areas: Array) -> void:
 		var grid := Vector2i(col, row)
 		var center := _grid_to_world(grid)
 		floor_data["rooms"].append({
-			"area_id": str(a.get("id", "")),
+			"area_id": str(a.get("area_id", a.get("id", ""))),
 			"name": str(a.get("name", "Room")),
 			"icon": str(a.get("icon", "mdi:home")),
 			"grid": grid,
