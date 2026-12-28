@@ -14,6 +14,7 @@ var pitch := 0.0
 
 func setup(house_node: Node3D) -> void:
 	house = house_node
+	print("[player] setup complete — WASD movement active")
 	camera = Camera3D.new()
 	camera.current = true
 	add_child(camera)

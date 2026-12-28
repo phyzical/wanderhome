@@ -44,8 +44,8 @@ func _on_snapshot_ready(snapshot: Dictionary) -> void:
 
 	player = Node3D.new()
 	player.name = "Player"
-	add_child(player)
 	player.set_script(PlayerScript)
+	add_child(player)
 	player.setup(house)
 
 	# HUD
