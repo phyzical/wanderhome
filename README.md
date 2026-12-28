@@ -37,23 +37,19 @@ In HA: **Profile → Security → Long-lived access tokens → Create Token**.
 ### 2. Run the proxy
 
 ```bash
-cd proxy
-npm install
-HA_URL=http://homeassistant.local:8123 \
-HA_TOKEN=your_long_lived_token \
-npm start
+make install
+make proxy HA_TOKEN=your_long_lived_token [HA_URL=http://homeassistant.local:8123]
 ```
 
 The proxy listens on `http://localhost:8787` (configurable via `PORT`).
 
 ### 3. Run the Godot client
 
-Open `client/project.godot` in Godot 4.x and press F5 (or run headless):
-
 ```bash
-cd client
-godot --path . 
+make client
 ```
+
+Or open `client/project.godot` in Godot 4.x and press F5.
 
 Enter your HA URL + token in the login screen (or point it at the local proxy).
 The house is generated from your areas and floors automatically.
