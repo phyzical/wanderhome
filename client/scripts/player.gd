@@ -12,6 +12,7 @@ var yaw := 0.0
 var pitch := 0.0
 var spawn_point := Vector3(0, 1.7, 6)
 var _ignore_next_motion := false
+var _motion_debug := false
 
 
 func setup(house_node: Node3D) -> void:
@@ -40,6 +41,7 @@ func setup(house_node: Node3D) -> void:
 	add_child(camera)
 	camera.position = spawn_point
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_ignore_next_motion = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -49,6 +51,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _ignore_next_motion:
 			_ignore_next_motion = false
 			return
+		# Clamp absurd deltas: the OS can deliver bogus relative values
+		# (cursor warps, high-polling mice) that would spin the view.
+		if absf(event.relative.x) > 200.0 or absf(event.relative.y) > 200.0:
+			if _motion_debug:
+				print("[player] clamped motion delta: ", event.relative)
+			return
+		if _motion_debug:
+			print("[player] motion: ", event.relative, " -> yaw=", yaw, " pitch=", pitch)
 		yaw -= event.relative.x * MOUSE_SENSITIVITY
 		pitch = clampf(pitch - event.relative.y * MOUSE_SENSITIVITY, -1.2, 1.2)
 		rotation = Vector3.ZERO
