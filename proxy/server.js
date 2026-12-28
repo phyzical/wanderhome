@@ -66,12 +66,13 @@ function haConnect(attempt = 0) {
         return;
       }
       if (msg.type === 'result') {
+        // HA sends unsolicited results (e.g. for subscribe_events) with no
+        // matching pending request — ignore those instead of erroring.
         const entry = state.pending.get(msg.id);
-        if (entry) {
-          state.pending.delete(msg.id);
-          if (msg.success) entry.resolve(msg.result);
-          else entry.reject(new Error(JSON.stringify(msg)));
-        }
+        if (!entry) return;
+        state.pending.delete(msg.id);
+        if (msg.success) entry.resolve(msg.result);
+        else entry.reject(new Error(msg.error ? msg.error.message : JSON.stringify(msg)));
         return;
       }
       if (msg.type === 'event') {
