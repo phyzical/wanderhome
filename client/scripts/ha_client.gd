@@ -110,8 +110,9 @@ func _handle_message(text: String) -> void:
 			_handle_result(msg)
 		"error":
 			# Resolve any pending request that failed so callers don't hang.
-			var rid: Variant = msg.get("id")
-			if rid != null and _pending_requests.has(rid):
+			# JSON parses numeric ids as floats; pending keys are ints, so cast.
+			var rid := int(msg.get("id", -1))
+			if _pending_requests.has(rid):
 				var cb: Callable = _pending_requests[rid]
 				_pending_requests.erase(rid)
 				if cb.is_valid():

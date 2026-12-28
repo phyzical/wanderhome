@@ -28,9 +28,9 @@ func fetch(callback: Callable) -> void:
 func _on_dashboards(result, callback: Callable) -> void:
 	if result == null:
 		# YAML-mode Lovelace has no lovelace/dashboards endpoint; try the
-		# default dashboard config directly.
+		# default dashboard config directly (no url_path).
 		print("[floorplan] lovelace/dashboards unavailable; trying default dashboard")
-		_dashboards = [{"id": "lovelace", "title": "Lovelace default"}]
+		_dashboards = [{"id": "default", "title": "Lovelace default"}]
 		_fetch_next(callback)
 		return
 	if typeof(result) != TYPE_DICTIONARY:
@@ -57,9 +57,12 @@ func _fetch_next(callback: Callable) -> void:
 		return
 	var dash: Dictionary = _dashboards.pop_front()
 	var url_path := str(dash.get("url_path", ""))
-	if url_path == "":
-		url_path = str(dash.get("id", ""))
-	HAClient.ha_request("lovelace/config", {"url_path": url_path}, func(result):
+	var req := {}
+	if url_path != "" and url_path != str(dash.get("id", "")):
+		# Only pass url_path for real dashboards; the YAML-mode default
+		# dashboard must be requested without one.
+		req = {"url_path": url_path}
+	HAClient.ha_request("lovelace/config", req, func(result):
 		_on_dashboard_config(dash, result, callback)
 	)
 

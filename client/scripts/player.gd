@@ -68,9 +68,9 @@ func _interact_nearest() -> void:
 		return
 	var best: Node3D = null
 	var best_dist := INTERACT_DISTANCE
-	for markers in house.get_children():
-		if not (markers is Node3D) or not markers.get_meta_list().has("area_id"):
-			continue
+	# Marker containers live under house -> builder -> Markers_<area>, so
+	# collect them recursively instead of only checking direct children.
+	for markers in _find_marker_containers(house):
 		for marker in markers.get_children():
 			var dist := camera.global_position.distance_to(marker.global_position)
 			if dist < best_dist:
@@ -78,6 +78,17 @@ func _interact_nearest() -> void:
 				best = marker
 	if best != null:
 		_toggle_entity(str(best.get_meta("entity_id", "")))
+	else:
+		print("[player] nothing to interact with within ", INTERACT_DISTANCE, "m")
+
+
+func _find_marker_containers(node: Node) -> Array:
+	var out: Array = []
+	if node is Node3D and node.get_meta_list().has("area_id"):
+		out.append(node)
+	for child in node.get_children():
+		out.append_array(_find_marker_containers(child))
+	return out
 
 
 func _toggle_entity(entity_id: String) -> void:
@@ -93,3 +104,21 @@ func _toggle_entity(entity_id: String) -> void:
 			HAClient.call_service(domain, "media_play" if turn_on else "media_pause", entity_id)
 		"vacuum":
 			HAClient.call_service(domain, "start_pause", entity_id)
+		"climate":
+			var data: Dictionary = HAClient.states.get(entity_id, {})
+			var attrs: Dictionary = data.get("attributes", {})
+			var current := float(attrs.get("temperature", 20))
+			var target := current + 1.0 if str(data.get("state", "")) == "heat" else current - 1.0
+			HAClient.call_service(domain, "set_temperature", entity_id, {"temperature": target})
+		"cover":
+			var data: Dictionary = HAClient.states.get(entity_id, {})
+			var open := str(data.get("state", "")) != "open"
+			HAClient.call_service(domain, "open_cover" if open else "close_cover", entity_id)
+		"lock":
+			var data: Dictionary = HAClient.states.get(entity_id, {})
+			var locked := str(data.get("state", "")) == "locked"
+			HAClient.call_service(domain, "unlock" if locked else "lock", entity_id)
+		"humidifier", "water_heater":
+			var data: Dictionary = HAClient.states.get(entity_id, {})
+			var on := str(data.get("state", "")) != "on"
+			HAClient.call_service(domain, "turn_on" if on else "turn_off", entity_id)
