@@ -137,8 +137,9 @@ func _on_state_changed(entity_id: String, _new_state: String, _attrs: Dictionary
 	for markers in _find_markers():
 		for marker in markers.get_children():
 			if str(marker.get_meta("entity_id", "")) == entity_id:
-				var mat: StandardMaterial3D = marker.get_meta("material")
-				mat.albedo_color = _color_for(entity_id)
+				var mat: StandardMaterial3D = marker.get_meta("material", null)
+				if mat != null:
+					mat.albedo_color = _color_for(entity_id)
 
 
 func _find_markers() -> Array:

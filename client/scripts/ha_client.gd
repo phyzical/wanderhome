@@ -95,15 +95,17 @@ func _index_snapshot() -> void:
 	for area in snapshot.get("areas", []):
 		area_floor[str(area.get("id", ""))] = str(area.get("floor_id", ""))
 
+	# entity_catalog: entity_id -> area_id, built by the proxy from the entity registry
+	var catalog: Dictionary = snapshot.get("entity_catalog", {}) if typeof(snapshot.get("entity_catalog")) == TYPE_DICTIONARY else {}
+	for eid in catalog.keys():
+		entity_area[str(eid)] = str(catalog[eid])
+
 	for entity in snapshot.get("states", []):
 		var eid := str(entity.get("entity_id", ""))
 		var attrs: Dictionary = entity.get("attributes", {}) if typeof(entity.get("attributes")) == TYPE_DICTIONARY else {}
 		states[eid] = {"state": str(entity.get("state", "")), "attributes": attrs}
 		if attrs.has("assumed_area"):
 			entity_area[eid] = str(attrs["assumed_area"])
-		elif attrs.has("configuration") and typeof(attrs["configuration"]) == TYPE_DICTIONARY:
-			# Some integrations expose area via configuration; not standard.
-			pass
 
 
 func get_entities_for_area(area_id: String) -> Array:
