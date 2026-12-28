@@ -78,6 +78,9 @@ func _on_dashboard_config(dash: Dictionary, result, callback: Callable) -> void:
 	var cards := _extract_cards(result)
 	print("[floorplan] dashboard '", title, "': config ", typeof(result),
 		" (", str(result).length(), " chars), ", cards.size(), " cards found")
+	if cards.is_empty():
+		# Dump a preview so unexpected shapes are diagnosable from the console.
+		print("[floorplan] raw config preview: ", str(result).left(400))
 	for card in cards:
 		if str(card.get("type", "")) == CARD_TYPE:
 			var plan = _make_plan(title, card)
@@ -98,6 +101,9 @@ func _extract_cards(result) -> Array:
 		else:
 			print("[floorplan] YAML parse failed (empty result)")
 			return []
+	if typeof(result) == TYPE_ARRAY:
+		# Some HA versions return the view list directly.
+		result = {"views": result}
 	if typeof(result) != TYPE_DICTIONARY:
 		return []
 	var views: Array = result.get("views", [])
