@@ -1,0 +1,14 @@
+# Godot
+client/.godot/
+client/export_presets.cfg
+*.translation
+
+# Node
+proxy/node_modules/
+
+# Env / secrets
+.env
+*.local
+
+# OS
+.DS_Store

@@ -1,0 +1,124 @@
+extends Node
+## Autoload singleton: connects to the wanderhome proxy and exposes the home
+## snapshot plus live state updates.
+
+signal connected
+signal disconnected
+signal snapshot_ready(snapshot: Dictionary)
+signal state_changed(entity_id: String, new_state: String, attributes: Dictionary)
+signal error_occurred(message: String)
+
+var ws := WebSocketPeer.new()
+var connected_ok := false
+var snapshot := {}
+## entity_id -> { state: String, attributes: Dictionary }
+var states := {}
+## entity_id -> area_id
+var entity_area := {}
+## area_id -> floor_id
+var area_floor := {}
+
+var _hello_sent := false
+
+
+func connect_to(url: String) -> void:
+	ws.close()
+	var err := ws.connect_to_url(url)
+	if err != OK:
+		error_occurred.emit("Could not connect to %s (error %d)" % [url, err])
+
+
+func _process(_delta: float) -> void:
+	ws.poll()
+	var state := ws.get_ready_state()
+	if state == WebSocketPeer.STATE_OPEN and not connected_ok:
+		connected_ok = true
+		_hello_sent = false
+		connected.emit()
+	elif state == WebSocketPeer.STATE_CLOSED and connected_ok:
+		connected_ok = false
+		disconnected.emit()
+
+	if connected_ok and not _hello_sent:
+		_hello_sent = true
+		_send({"type": "hello"})
+
+	while ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		ws.poll()
+		if ws.get_available_bytes_count() == 0:
+			break
+		var pkt := ws.get_packet()
+		if ws.was_string_packet():
+			_handle_message(pkt.get_string_from_utf8())
+
+
+func _send(msg: Dictionary) -> void:
+	if ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		ws.send_text(JSON.stringify(msg))
+
+
+func _handle_message(text: String) -> void:
+	var msg = JSON.parse_string(text)
+	if typeof(msg) != TYPE_DICTIONARY:
+		return
+	match msg.get("kind", ""):
+		"snapshot":
+			snapshot = msg.get("data", {})
+			_index_snapshot()
+			snapshot_ready.emit(snapshot)
+		"ha_event":
+			_handle_state_event(msg.get("event", {}).get("data", {}))
+		"error":
+			error_occurred.emit(str(msg.get("message", "unknown error")))
+
+
+func _handle_state_event(data: Dictionary) -> void:
+	var eid := str(data.get("entity_id", ""))
+	if eid == "":
+		return
+	var new_state = data.get("new_state")
+	if new_state == null or typeof(new_state) != TYPE_DICTIONARY:
+		states.erase(eid)
+		state_changed.emit(eid, "", {})
+		return
+	var s := str(new_state.get("state", ""))
+	var attrs: Dictionary = new_state.get("attributes", {})
+	states[eid] = {"state": s, "attributes": attrs}
+	state_changed.emit(eid, s, attrs)
+
+
+func _index_snapshot() -> void:
+	states.clear()
+	entity_area.clear()
+	area_floor.clear()
+
+	for area in snapshot.get("areas", []):
+		area_floor[str(area.get("id", ""))] = str(area.get("floor_id", ""))
+
+	for entity in snapshot.get("states", []):
+		var eid := str(entity.get("entity_id", ""))
+		var attrs: Dictionary = entity.get("attributes", {}) if typeof(entity.get("attributes")) == TYPE_DICTIONARY else {}
+		states[eid] = {"state": str(entity.get("state", "")), "attributes": attrs}
+		if attrs.has("assumed_area"):
+			entity_area[eid] = str(attrs["assumed_area"])
+		elif attrs.has("configuration") and typeof(attrs["configuration"]) == TYPE_DICTIONARY:
+			# Some integrations expose area via configuration; not standard.
+			pass
+
+
+func get_entities_for_area(area_id: String) -> Array:
+	var result := []
+	for eid in states.keys():
+		if entity_area.get(eid, "") == area_id:
+			result.append(eid)
+	return result
+
+
+func call_service(domain: String, service: String, entity_id: String, service_data: Dictionary = {}) -> void:
+	_send({
+		"type": "call_service",
+		"domain": domain,
+		"service": service,
+		"target": {"entity_id": entity_id},
+		"service_data": service_data,
+	})

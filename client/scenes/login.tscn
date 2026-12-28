@@ -1,0 +1,54 @@
+[gd_scene load_steps=2 format=3 uid="uid://cwanderhome0login"]
+
+[ext_resource type="Script" path="res://scripts/login.gd" id="1_login"]
+
+[node name="Login" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_login")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -110.0
+offset_right = 220.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "wanderhome"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Proxy WebSocket URL"
+horizontal_alignment = 1
+
+[node name="URLEdit" type="LineEdit" parent="Panel/VBox"]
+layout_mode = 2
+text = "ws://localhost:8787/ws"
+
+[node name="ConnectButton" type="Button" parent="Panel/VBox"]
+layout_mode = 2
+text = "Connect"
+
+[node name="StatusLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = " "
+horizontal_alignment = 1
+autowrap_mode = 2

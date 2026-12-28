@@ -1,0 +1,78 @@
+extends Node3D
+## First-person "walking" controller: WASD + mouse look, click to interact
+## with entity markers, E to toggle the nearest controllable entity.
+
+const SPEED := 5.0
+const MOUSE_SENSITIVITY := 0.0025
+const INTERACT_DISTANCE := 4.0
+
+var camera: Camera3D
+var house: Node3D
+var yaw := 0.0
+var pitch := 0.0
+
+
+func setup(house_node: Node3D) -> void:
+	house = house_node
+	camera = Camera3D.new()
+	camera.current = true
+	add_child(camera)
+	camera.position = Vector3(0, 1.7, 6)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw -= event.relative.x * MOUSE_SENSITIVITY
+		pitch = clampf(pitch - event.relative.y * MOUSE_SENSITIVITY, -1.2, 1.2)
+		rotation = Vector3.ZERO
+		camera.rotation.x = pitch
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_E:
+		_interact_nearest()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			_interact_nearest()
+
+
+func _physics_process(delta: float) -> void:
+	rotation.y = yaw
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if input_dir.length() > 0:
+		var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+		global_position += direction * SPEED * delta
+
+
+func _interact_nearest() -> void:
+	if house == null:
+		return
+	var best: Node3D = null
+	var best_dist := INTERACT_DISTANCE
+	for markers in house.get_children():
+		if not (markers is Node3D) or not markers.get_meta_list().has("area_id"):
+			continue
+		for marker in markers.get_children():
+			var dist := camera.global_position.distance_to(marker.global_position)
+			if dist < best_dist:
+				best_dist = dist
+				best = marker
+	if best != null:
+		_toggle_entity(str(best.get_meta("entity_id", "")))
+
+
+func _toggle_entity(entity_id: String) -> void:
+	var domain := entity_id.get_slice(".", 0)
+	match domain:
+		"light", "switch", "fan":
+			var data: Dictionary = HAClient.states.get(entity_id, {})
+			var turn_on := str(data.get("state", "")) != "on"
+			HAClient.call_service(domain, "turn_on" if turn_on else "turn_off", entity_id)
+		"media_player":
+			var data: Dictionary = HAClient.states.get(entity_id, {})
+			var turn_on := str(data.get("state", "")) != "on"
+			HAClient.call_service(domain, "media_play" if turn_on else "media_pause", entity_id)
+		"vacuum":
+			HAClient.call_service(domain, "start_pause", entity_id)
