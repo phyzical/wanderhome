@@ -13,6 +13,7 @@ var pitch := 0.0
 var spawn_point := Vector3(0, 1.7, 6)
 var _ignore_next_motion := false
 var _motion_debug := false
+var _middle_drag := false
 
 
 func setup(house_node: Node3D) -> void:
@@ -45,6 +46,17 @@ func setup(house_node: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Middle-mouse drag = orbit the camera around the player (like Blender /
+	# CAD middle-click spin). This is a deliberate camera orbit, not a bug.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+		_middle_drag = event.pressed
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion and _middle_drag:
+		yaw -= event.relative.x * MOUSE_SENSITIVITY
+		pitch = clampf(pitch - event.relative.y * MOUSE_SENSITIVITY, -1.2, 1.2)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# The first motion event after (re)capturing the mouse can carry a
 		# huge bogus relative delta (cursor warp), which spins the view.

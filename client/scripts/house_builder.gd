@@ -2,7 +2,7 @@ extends Node3D
 ## Builds the 3D house from the generated layout: floor planes, low walls,
 ## room labels, and an interactable marker per controllable entity.
 
-const WALL_HEIGHT := 1.2
+const WALL_HEIGHT := 2.6
 const WALL_THICKNESS := 0.15
 
 var room_material := StandardMaterial3D.new()
@@ -148,7 +148,7 @@ func _refresh_markers_polygon(markers: Node3D, area_id: String, center: Vector2,
 			var fy := (float(row) + 0.5) / float(rows)
 			pos = bounds.position + inset + Vector2(usable.x * fx, usable.y * fy)
 		var marker := _make_marker(eid)
-		marker.position = Vector3(pos.x, 0.9, pos.y)
+		marker.position = Vector3(pos.x, 1.4, pos.y)
 		markers.add_child(marker)
 		i += 1
 
@@ -180,9 +180,11 @@ func _build_room(room: Dictionary) -> void:
 	slab.material_override = floor_material
 	add_child(slab)
 
-	# Low walls on north and west edges (open schematic look)
+	# Walls on all four edges so the player is enclosed and can't see over them.
 	_add_wall(Vector3(center.x, WALL_HEIGHT / 2, center.y - size.y / 2), Vector3(size.x, WALL_HEIGHT, WALL_THICKNESS))
+	_add_wall(Vector3(center.x, WALL_HEIGHT / 2, center.y + size.y / 2), Vector3(size.x, WALL_HEIGHT, WALL_THICKNESS))
 	_add_wall(Vector3(center.x - size.x / 2, WALL_HEIGHT / 2, center.y), Vector3(WALL_THICKNESS, WALL_HEIGHT, size.y))
+	_add_wall(Vector3(center.x + size.x / 2, WALL_HEIGHT / 2, center.y), Vector3(WALL_THICKNESS, WALL_HEIGHT, size.y))
 
 	# Room name label
 	_add_room_label(str(room.get("name", "Room")), center, WALL_HEIGHT)
@@ -225,7 +227,7 @@ func _refresh_markers(markers: Node3D, area_id: String, center: Vector2, size: V
 			float(row) * 2.2 - 1.0
 		)
 		var marker := _make_marker(eid)
-		marker.position = Vector3(center.x + offset.x, 0.9, center.y + offset.y)
+		marker.position = Vector3(center.x + offset.x, 1.4, center.y + offset.y)
 		markers.add_child(marker)
 		i += 1
 

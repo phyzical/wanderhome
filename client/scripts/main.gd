@@ -127,6 +127,6 @@ func _spawn_house(floor_data: Dictionary, bounds: Rect2) -> void:
 	hud.add_child(floor_label)
 
 	var help := Label.new()
-	help.text = "WASD move · mouse look · click/E interact · Esc release mouse"
+	help.text = "WASD move · mouse look · click/E interact · middle-drag orbit · Esc release mouse"
 	help.position = Vector2(16, 690)
 	hud.add_child(help)

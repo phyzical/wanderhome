@@ -4,7 +4,7 @@ class_name FloorplanLayout
 ## 100 units = 1 m) and canvas Y (down) maps to Godot Z (forward).
 
 const UNITS_PER_METRE := 100.0
-const MIN_WALL_HEIGHT := 1.0
+const MIN_WALL_HEIGHT := 2.6
 const MAX_WALL_HEIGHT := 3.0
 
 ## plan: normalized plan from FloorplanFetcher (width/height/wall_height/floors)
