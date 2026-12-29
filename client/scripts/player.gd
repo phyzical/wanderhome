@@ -40,7 +40,8 @@ func setup(house_node: Node3D) -> void:
 	camera.near = 0.1
 	camera.far = 500.0
 	add_child(camera)
-	camera.position = spawn_point
+	global_position = Vector3(spawn_point.x, 0.0, spawn_point.z)
+	camera.position = Vector3(0.0, spawn_point.y, 0.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_ignore_next_motion = true
 
